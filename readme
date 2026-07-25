@@ -1,0 +1,157 @@
+# BuyBox v2 — Quản lý mua hộ (VN → nước ngoài)
+
+PHP thuần + MySQL, cấu trúc thư mục theo phong cách Laravel nhưng **routing
+theo file thật** (không cần `.htaccess`/`mod_rewrite`) để chạy ổn định trên
+XAMPP.
+
+## 📁 Cấu trúc
+
+```
+quan-ly-mua-ho-v2/
+├── app/Controllers/       # (chưa dùng ở bản này — xem README trong đó)
+├── config/
+│   └── database.php       # Cấu hình kết nối MySQL
+├── database/
+│   └── schema.sql         # Toàn bộ schema + dữ liệu mẫu
+├── public/                 # ĐIỂM VÀO — trỏ Apache/PHP server vào đây
+│   ├── css/style.css
+│   ├── uploads/            # Ảnh upload lưu ở đây (tự tạo nếu chưa có)
+│   ├── index.php           # Redirect -> staff/khach-list.php
+│   ├── staff/               # Khu vực nhân viên
+│   │   ├── khach-list.php
+│   │   ├── khach-form.php
+│   │   ├── khach-detail.php
+│   │   ├── don-form.php
+│   │   ├── don-detail.php
+│   │   └── don-images.php
+│   └── khach/                # Khu vực khách hàng (tự tra cứu)
+│       ├── tra-cuu.php
+│       └── don-detail.php
+├── routes/                  # (chưa dùng ở bản này — xem README trong đó)
+├── views/
+│   └── layouts/
+│       ├── header.php       # Topbar + mở <body>, đóng </head>
+│       └── footer.php       # Đóng </body></html>
+├── bootstrap/
+│   └── app.php               # Khởi tạo DB (PDO), hàm url(), hàm tiện ích
+├── install.php                # Chạy 1 lần để tạo DB + bảng
+└── README.md
+```
+
+## 🔑 Nguyên tắc quan trọng nhất: hàm `url()`
+
+Mọi liên kết trong toàn bộ app (CSS, link giữa các trang, redirect sau khi
+submit form) đều đi qua hàm `url()` định nghĩa trong `bootstrap/app.php`.
+Hàm này **luôn neo về thư mục `public/`**, bất kể trang hiện tại đang nằm
+ở `public/index.php`, `public/staff/xxx.php` hay `public/khach/xxx.php`:
+
+```php
+url('css/style.css')
+// -> http://localhost:8080/quan-ly-mua-ho-v2/public/css/style.css
+
+url('staff/don-detail.php?id=5')
+// -> http://localhost:8080/quan-ly-mua-ho-v2/public/staff/don-detail.php?id=5
+```
+
+Tự nhận diện đúng **scheme** (`http`/`https`), **host** và **port**
+(`:8080`, `:3000`,...) — không cần sửa code khi đổi port hay deploy lên
+domain khác.
+
+> **Lỗi đã sửa ở bản trước:** hàm `url()` cũ dùng
+> `dirname($_SERVER['SCRIPT_NAME'])` trực tiếp, nên giá trị này *thay đổi
+> theo độ sâu file* — đứng ở `public/staff/x.php` sẽ cho ra URL gốc sai 1
+> cấp (`.../public/staff` thay vì `.../public`), khiến CSS không tải được
+> và link giữa các trang bị nhân đôi thư mục
+> (`.../staff/staff/...`). Bản này neo cố định vào `/public/` nên mọi trang
+> — dù ở độ sâu nào — đều ra URL đúng.
+
+## 🚀 Cài đặt
+
+### 1. Copy vào XAMPP
+
+```
+C:\xampp\htdocs\quan-ly-mua-ho-v2\
+```
+
+### 2. Cấu hình DB (nếu cần)
+
+Sửa `config/database.php`:
+
+```php
+return [
+    'host' => 'localhost',
+    'dbname' => 'quanlymuaho',
+    'user' => 'root',
+    'pass' => '',
+    'charset' => 'utf8mb4',
+];
+```
+
+### 3. Chạy install.php
+
+```
+http://localhost:8080/quan-ly-mua-ho-v2/install.php
+```
+
+Tạo database, bảng, và 1 khách hàng + 1 đơn mẫu để test ngay.
+
+**Sau khi cài xong, xóa `install.php`** (bảo mật).
+
+### 4. Vào trang quản lý
+
+```
+http://localhost:8080/quan-ly-mua-ho-v2/public/
+```
+
+Tự động chuyển tới danh sách khách hàng.
+
+## 📋 Danh sách trang (URL)
+
+### Staff
+
+| Trang | URL |
+|---|---|
+| Danh sách khách | `public/staff/khach-list.php` |
+| Thêm khách | `public/staff/khach-form.php` |
+| Chi tiết khách + đơn hàng | `public/staff/khach-detail.php?id=1` |
+| Thêm đơn (tên + link) | `public/staff/don-form.php?customer_id=1` |
+| Chi tiết đơn (sửa, hủy, timeline) | `public/staff/don-detail.php?id=1` |
+| Upload ảnh cập nhật đơn | `public/staff/don-images.php?id=1` |
+
+### Khách hàng
+
+| Trang | URL |
+|---|---|
+| Tra cứu đơn (mã + SĐT) | `public/khach/tra-cuu.php` |
+| Xem đơn, thanh toán, tạo đơn nhanh | `public/khach/don-detail.php?id=1` |
+
+## ✨ Tính năng
+
+**Staff:**
+- Quản lý khách hàng (thêm, xem, lọc theo trạng thái đơn)
+- Tạo đơn nhanh (chỉ tên sản phẩm + link), điền chi tiết sau
+- Cập nhật giai đoạn đơn hàng (5 giai đoạn + hủy)
+- Timeline: hệ thống tự ghi log + staff thêm mốc thủ công
+- Hủy đơn (có lý do) / khôi phục đơn
+- Upload ảnh theo giai đoạn (về kho VN / đóng gói / vận chuyển quốc tế)
+
+**Khách hàng:**
+- Tự tra cứu bằng mã đơn + SĐT (không cần tài khoản)
+- Xem timeline, chi tiết thanh toán, thông tin chuyển khoản
+- Tự xác nhận đã thanh toán
+- **Tự tạo đơn hàng mới** ngay từ trang xem đơn (tên + link)
+
+## ⚠️ Chưa có (cần thêm nếu dùng thật)
+
+- Đăng nhập cho staff (hiện ai có link cũng vào được khu Staff)
+- CSRF token cho các form
+- Input validation/sanitize kỹ hơn
+- Giới hạn dung lượng/loại file khi upload
+
+## 🔜 Chuẩn bị nâng cấp Warehouse & Shipment
+
+Cấu trúc thư mục `app/Controllers/` và `routes/` đã có sẵn (hiện để trống,
+xem README trong từng thư mục) — khi nghiệp vụ phức tạp hơn (quản lý kho,
+mã vận đơn quốc tế, nhiều kho trung chuyển...), có thể tách logic dùng
+chung ra Controller mà **không phải đổi lại cách routing** đang chạy ổn
+định ở bản này.
